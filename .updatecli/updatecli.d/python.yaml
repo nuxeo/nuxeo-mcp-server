@@ -36,11 +36,12 @@ actions:
 
 sources:
   # Latest X.Y.Z-alpine tag of the Docker Hardened Images Python, as X.Y.Z.
-  # dhi.io credentials come from ~/.docker/config.json.
+  # Through the packages.nuxeo.com proxy of dhi.io; credentials come from
+  # ~/.docker/config.json.
   python:
     kind: dockerimage
     spec:
-      image: dhi.io/python
+      image: packages.nuxeo.com/docker-dhi/python
       tagfilter: '^\d+\.\d+\.\d+-alpine$'
       versionfilter:
         kind: regex/semver
@@ -52,7 +53,7 @@ sources:
   pythonMinor:
     kind: dockerimage
     spec:
-      image: dhi.io/python
+      image: packages.nuxeo.com/docker-dhi/python
       tagfilter: '^\d+\.\d+\.\d+-alpine$'
       versionfilter:
         kind: regex/semver
@@ -68,7 +69,7 @@ sources:
     dependson:
       - python
     spec:
-      image: dhi.io/python
+      image: packages.nuxeo.com/docker-dhi/python
       tag: '{{ source "python" }}-alpine'
     transformers:
       - findsubmatch:
@@ -79,7 +80,7 @@ sources:
     dependson:
       - python
     spec:
-      image: dhi.io/python
+      image: packages.nuxeo.com/docker-dhi/python
       tag: '{{ source "python" }}-alpine-dev'
     transformers:
       - findsubmatch:

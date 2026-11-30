@@ -124,7 +124,7 @@ pipeline {
     timeout(time: 2, unit: 'HOURS')
   }
   environment {
-    BASE_REGISTRY = 'dhi.io'
+    BASE_REGISTRY = 'packages.nuxeo.com/docker-dhi'
     CURRENT_NAMESPACE = nxK8s.getCurrentNamespace()
     INTERNAL_REGISTRY = 'docker-internal.packages.nuxeo.com'
     PATH = "${WORKSPACE}/.ci-bin:${env.PATH}"

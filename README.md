@@ -128,7 +128,13 @@ docker login dhi.io
 docker build -t nuxeo-mcp-server .
 ```
 
-To pull the base images through a proxy of `dhi.io`, pass its address: `--build-arg BASE_REGISTRY=<proxy>` (or `BASE_REGISTRY=<proxy> docker compose build`).
+Nuxeo developers pull them through the packages.nuxeo.com proxy of `dhi.io` instead, with their Nexus credentials:
+
+```bash
+docker login packages.nuxeo.com
+docker build --build-arg BASE_REGISTRY=packages.nuxeo.com/docker-dhi -t nuxeo-mcp-server .
+# or: BASE_REGISTRY=packages.nuxeo.com/docker-dhi docker compose build
+```
 
 To build a x86 compatible image on a arm device:
 

@@ -1,5 +1,6 @@
 # Base images are pinned by tag and digest. Docker Hardened Images need a
-# Docker account: `docker login dhi.io`, or point BASE_REGISTRY at a proxy of it.
+# Docker account: `docker login dhi.io`, or point BASE_REGISTRY at a proxy of it,
+# such as packages.nuxeo.com/docker-dhi.
 ARG BASE_REGISTRY=dhi.io
 
 FROM ghcr.io/astral-sh/uv:0.13.9@sha256:d3b601f0c7b118bc1753febf7c41cc80981df678445e0254284eecf84db79a7d AS uv
