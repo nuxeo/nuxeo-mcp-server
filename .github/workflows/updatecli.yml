@@ -21,13 +21,14 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
-      # updatecli reads the dhi.io credentials from ~/.docker/config.json
-      - name: Login to Docker Hardened Images
+      # updatecli reads the credentials from ~/.docker/config.json. The repository
+      # manager proxies dhi.io (Docker Hardened Images).
+      - name: Login to packages.nuxeo.com
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
-          registry: dhi.io
-          username: ${{ secrets.DOCKER_HUB_USERNAME }}
-          password: ${{ secrets.DOCKER_HUB_TOKEN }}
+          registry: packages.nuxeo.com
+          username: ${{ secrets.REPOSITORY_MANAGER_USERNAME }}
+          password: ${{ secrets.REPOSITORY_MANAGER_PASSWORD }}
 
       # The platform bot, not GITHUB_TOKEN: CI runs on its PRs, and
       # bot-auto-merge is able to merge them once green.
