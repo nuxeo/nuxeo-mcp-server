@@ -15,7 +15,9 @@ scms:
       branch: main
       token: '{{ requiredEnv "UPDATECLI_GITHUB_TOKEN" }}'
       username: '{{ requiredEnv "UPDATECLI_GITHUB_USERNAME" }}'
-      # One commit per PR rather than one per target.
+      # One commit per PR rather than one per target. updatecli titles the
+      # commit after the last target that changed: every target shares the
+      # PR title so the commit title stays the same.
       commitmessage:
         squash: true
         hidecredit: true
@@ -104,7 +106,7 @@ sources:
 
 targets:
   runtimeImage:
-    name: Python runtime image
+    name: Update Python and uv
     kind: file
     scmid: github
     disablesourceinput: true
@@ -117,7 +119,7 @@ targets:
       replacepattern: 'python:{{ source "python" }}-alpine@{{ source "pythonDigest" }} AS runtime-base'
 
   buildImage:
-    name: Python build image
+    name: Update Python and uv
     kind: file
     scmid: github
     disablesourceinput: true
@@ -130,7 +132,7 @@ targets:
       replacepattern: 'python:{{ source "python" }}-alpine-dev@{{ source "pythonDevDigest" }} AS build'
 
   uvImage:
-    name: uv image
+    name: Update Python and uv
     kind: file
     scmid: github
     disablesourceinput: true
@@ -146,7 +148,7 @@ targets:
   # packaging): the supported Python follows it.
   # file, not toml: the toml target rewrites the whole file, comments lost.
   requiresPython:
-    name: requires-python
+    name: Update Python and uv
     kind: file
     scmid: github
     disablesourceinput: true
@@ -158,7 +160,7 @@ targets:
       replacepattern: 'requires-python = ">={{ source "pythonMinor" }}"'
 
   mypyPythonVersion:
-    name: mypy python_version
+    name: Update Python and uv
     kind: file
     scmid: github
     disablesourceinput: true
@@ -171,7 +173,7 @@ targets:
 
   # uv.lock records requires-python: sync --locked fails on a stale lock.
   uvLock:
-    name: uv.lock
+    name: Update Python and uv
     kind: shell
     scmid: github
     disablesourceinput: true
@@ -191,7 +193,7 @@ targets:
   # black infers its target version from requires-python, so a minor bump
   # can reformat (e.g. 3.14 allows `except A, B:`): keep CI's check green.
   format:
-    name: black
+    name: Update Python and uv
     kind: shell
     scmid: github
     disablesourceinput: true
