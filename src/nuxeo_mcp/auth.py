@@ -497,7 +497,7 @@ class OAuth2AuthHandler:
         """
         try:
             response = client.client.request("GET", "/api/v1/me")
-        except (Unauthorized, Forbidden, OAuth2Error):
+        except Unauthorized, Forbidden, OAuth2Error:
             # OAuth2Error: the token endpoint refused the refresh token.
             return True
         except Exception as e:

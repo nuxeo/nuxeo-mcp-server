@@ -223,7 +223,7 @@ def _evidence(
     raw_score = context.get("score")
     try:
         score = float(raw_score) if raw_score is not None else None
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         score = None
 
     snippets: List[str] = []
