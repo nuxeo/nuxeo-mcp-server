@@ -295,7 +295,7 @@ def _cap_hit_size(spec: Dict[str, Any], where: str) -> int:
     size = spec.get("size", 3)
     try:
         size = int(size)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         raise QueryDslRejected(f"'size' in {where} must be an integer, got {size!r}.")
     size = max(0, min(size, MAX_TOP_HITS_SIZE))
     spec["size"] = size
@@ -383,14 +383,14 @@ def apply_guardrails(
     else:
         try:
             guarded["size"] = max(0, min(int(size), MAX_SIZE))
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             raise QueryDslRejected(f"'size' must be an integer, got {size!r}.")
 
     offset = guarded.get("from")
     if offset is not None:
         try:
             offset = int(offset)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             raise QueryDslRejected(f"'from' must be an integer, got {offset!r}.")
         if offset > MAX_FROM:
             raise QueryDslRejected(
