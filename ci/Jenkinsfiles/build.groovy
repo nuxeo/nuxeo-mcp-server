@@ -225,11 +225,12 @@ pipeline {
         container('base') {
           nxWithGitHubStatus(context: 'docker/deploy', message: 'Deploy image') {
             script {
+              // No --preserve-digests: skopeo < 1.23 annotates the index for the base image's zstd layers.
               def source = "${DOCKER_REGISTRY}/nuxeo/nuxeo-mcp-server@${env.MCP_IMAGE_DIGEST}"
               nxDocker.copy(from: source, tos: [
                 "${INTERNAL_REGISTRY}/nuxeo/nuxeo-mcp-server:${VERSION}",
                 "${INTERNAL_REGISTRY}/nuxeo/nuxeo-mcp-server:${BRANCH_NAME}",
-              ], options: '--all --preserve-digests')
+              ], options: '--all')
             }
           }
         }
