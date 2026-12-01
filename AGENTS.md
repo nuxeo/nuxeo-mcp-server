@@ -32,7 +32,7 @@ nuxeo-mcp-server/
 ├── tests/                  # pytest test suite
 ├── scripts/                # Tool reference generator
 ├── ci/                     # Build pipeline, Nuxeo test image and Helmfile stack
-├── .github/workflows/      # Scheduled updatecli dependency updates
+├── .github/workflows/      # updatecli, bot auto-merge, Grype image scan
 ├── pyproject.toml          # Project metadata & dependencies
 ├── Dockerfile              # Container image (DHI base, BASE_REGISTRY; nuxeo-mcp reads MCP_PORT, MCP_HOST)
 ├── docker-compose.yml      # Optional local Nuxeo + MCP server
@@ -336,7 +336,7 @@ digest to the snapshot registry. See `ci/README.md` for prerequisites.
 `ci/setup.sh` installs Dockerfile-pinned uv/Python and repairs the shared JWT
 namespace.
 The package version stays at `0.1.0`; `sha-*` tags identify the image built from each commit.
-Only scheduled `updatecli.yml` remains in GitHub Actions.
+GitHub Actions runs the scheduled `updatecli.yml`, `bot-auto-merge.yml` on pull requests, and `scan.yaml`, dispatched by the Jenkins `scan-nuxeo-mcp-server` job after each `main` build and daily.
 
 ---
 
