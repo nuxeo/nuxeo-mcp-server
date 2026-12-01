@@ -1,0 +1,50 @@
+name: Scan for vulnerabilities
+
+on:
+  # Run manually or with the GitHub CLI
+  workflow_dispatch:
+    inputs:
+      image-name:
+        description: Name of the Docker image to scan, excluding registry and tag.
+        type: string
+        default: nuxeo/nuxeo-mcp-server
+        required: true
+      version:
+        description: Tag of the Docker image to scan, also used for workflow artifact naming.
+        type: string
+        default: main
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+  security-events: write
+
+jobs:
+  scan-docker-image:
+    name: Scan Docker image
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Display workflow inputs in job summary
+        env:
+          IMAGE_NAME: ${{ inputs.image-name }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          {
+            echo '### Workflow Inputs'
+            echo ''
+            echo "**image-name:** $IMAGE_NAME"
+            echo ''
+            echo "**version:** $VERSION"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Scan Docker image
+        uses: nuxeo/gh-build-tools/.github/actions/scan-docker-image@d5b4ecfea51ec77593e3f282a7f03cf3bae524e3 # v0.29.0
+        with:
+          image-name: ${{ inputs.image-name }}
+          image-tag: ${{ inputs.version }}
+          output-filename: grype-docker-image-${{ inputs.version }}
+          registry: ${{ vars.DOCKER_INTERNAL_REGISTRY }}
+          registry-username: ${{ secrets.REPOSITORY_MANAGER_USERNAME }}
+          registry-password: ${{ secrets.REPOSITORY_MANAGER_PASSWORD }}

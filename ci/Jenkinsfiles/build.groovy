@@ -236,6 +236,21 @@ pipeline {
         }
       }
     }
+    stage('Security scan') {
+      when {
+        expression { !nxUtils.isPullRequest() }
+      }
+      steps {
+        container('base') {
+          nxWithGitHubStatus(context: 'docker/scan', message: 'Scan Docker image for vulnerabilities') {
+            script {
+              // Don't wait: the scan job reports vulnerabilities without failing, so it must not block the build.
+              nxUtils.buildWrapped(job: 'mcp-server/scan-nuxeo-mcp-server', wait: false)
+            }
+          }
+        }
+      }
+    }
   }
   post {
     always {

@@ -1,0 +1,11 @@
+name: Bot Auto Merge
+
+on: pull_request
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  auto-merge:
+    uses: nuxeo/gh-build-tools/.github/workflows/bot-auto-merge.yml@d5b4ecfea51ec77593e3f282a7f03cf3bae524e3 # v0.29.0
