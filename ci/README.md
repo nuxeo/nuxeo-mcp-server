@@ -7,8 +7,9 @@ Nuxeo client.
 The root `skaffold.yaml` builds and pushes an attested `linux/amd64` +
 `linux/arm64` image through the Kubernetes Buildx builder. Tests pin the
 multi-platform index digest pushed by the build. `main` promotes that digest with
-`skopeo copy --all --preserve-digests`, including the attestation manifests in
-the index.
+`skopeo copy --all`, which keeps the platform images and their attestation
+manifests unchanged; the copied index gets a new digest, as skopeo adds zstd
+annotations to it.
 
 ## LTS test environments
 
