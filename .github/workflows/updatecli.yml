@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Updatecli
-        uses: Alfresco/alfresco-build-tools/.github/actions/setup-updatecli@4830389c264afb68f5a973a080492f9670abda96 # v19.20.0
+        uses: Alfresco/alfresco-build-tools/.github/actions/setup-updatecli@b61c27f89f3cd6c26cf37bec6d13e9bd8c913398 # v19.21.0
 
       # uv lock, run by updatecli when requires-python changes
       - name: Set up uv
