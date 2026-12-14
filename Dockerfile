@@ -3,14 +3,14 @@
 # such as packages.nuxeo.com/docker-dhi.
 ARG BASE_REGISTRY=dhi.io
 
-FROM ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af AS uv
+FROM ghcr.io/astral-sh/uv:0.13.15@sha256:9e1afff0fa28872489c48436636abdb8b81f1a7cb4ad2052e73cb28b834f0027 AS uv
 
 # Runtime base: no shell, no package manager.
-FROM ${BASE_REGISTRY}/python:3.15.2-alpine@sha256:fff1764de805358395a5a9162d6845943d1f46c1c63c8f396cf26f4141826d0b AS runtime-base
+FROM ${BASE_REGISTRY}/python:3.15.3-alpine@sha256:207586ae12df9b1a2ae623b23078bb4c16d259a92ebe55914a70d59c45cb3412 AS runtime-base
 
 # Build stage: the -dev variant of the runtime image, with a shell and the same
 # interpreter at the same path, which the virtual environment links to.
-FROM ${BASE_REGISTRY}/python:3.15.2-alpine-dev@sha256:c70949774c501bb61a1f9ca1e72051cf4161a227112ee64d4e2422ffbc23bbf9 AS build
+FROM ${BASE_REGISTRY}/python:3.15.3-alpine-dev@sha256:3ca7c74eb269515d577c85f9da913d47fb693aef3161c2df4d6cdf0d727faab5 AS build
 
 WORKDIR /app
 
