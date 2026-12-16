@@ -80,6 +80,12 @@ streamable HTTP instead, at `http://<host>:<port>/mcp`:
 uv run nuxeo-mcp --http --port 8181
 ```
 
+HTTP accepts loopback Hosts (`localhost`, `127.0.0.1`, `[::1]`) on the listening port. For remote or reverse-proxy access, set `NUXEO_MCP_ALLOWED_HOSTS` to comma-separated `host[:port]` values, for example `mcp.example.com,mcp.internal:8181`. Include the port as sent by the client; a bare hostname does not allow arbitrary ports. Use brackets for IPv6; URLs, paths, wildcards and empty list entries stop HTTP startup. Each host entry also allows the matching `http://` and `https://` Origins. Requests without Origin are allowed; other Hosts receive 421 and other Origins receive 403. `/health` accepts any Host and Origin for probes. Stdio ignores this setting. This is not client authentication; restrict HTTP access to trusted callers.
+
+Origins may omit `:443` for HTTPS and `:80` for HTTP; other ports must match exactly, and Host matching is unchanged.
+
+Remapping the container's published port with `-p X:8181` requires `localhost:X` in `NUXEO_MCP_ALLOWED_HOSTS` when connecting through localhost.
+
 To configure a client, see [Client Configuration](nuxeo_mcp_config.md).
 
 ## Available Tools

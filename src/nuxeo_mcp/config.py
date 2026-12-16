@@ -22,8 +22,10 @@ credential management, and multiple Nuxeo instance support.
 import json
 import logging
 import os
+import re
 from dataclasses import asdict, dataclass, field
 from enum import Enum
+from ipaddress import IPv6Address
 from pathlib import Path
 from typing import Any, Dict, Literal, Optional
 
@@ -107,6 +109,41 @@ def experimental_from_env() -> bool:
     default, agents never see them on servers that lack them.
     """
     return _flag_from_env("NUXEO_MCP_EXPERIMENTAL")
+
+
+def allowed_hosts_from_env() -> list[str]:
+    """Read extra HTTP host[:port] authorities from NUXEO_MCP_ALLOWED_HOSTS.
+
+    Only literal hostnames, IPv4 and bracketed IPv6 are accepted, not URLs or
+    wildcard patterns. An empty setting adds no hosts; empty list items fail.
+    """
+    value = os.environ.get("NUXEO_MCP_ALLOWED_HOSTS", "").strip()
+    if not value:
+        return []
+    hosts = []
+    for item in value.split(","):
+        host = item.strip().lower()
+        match = re.fullmatch(r"(\[[0-9a-f:.]+\]|[a-z0-9.-]+)(?::([0-9]+))?", host)
+        try:
+            if match is None:
+                raise ValueError
+            name, port = match.groups()
+            if name.startswith("["):
+                IPv6Address(name[1:-1])
+            elif len(name) > 253 or not all(
+                re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
+                for label in name.split(".")
+            ):
+                raise ValueError
+            if port is not None and not 1 <= int(port) <= 65535:
+                raise ValueError
+        except ValueError:
+            raise ValueError(
+                f"Invalid NUXEO_MCP_ALLOWED_HOSTS entry {item!r}; "
+                "expected host[:port] (bracket IPv6 addresses), no URLs or wildcards"
+            ) from None
+        hosts.append(host)
+    return hosts
 
 
 @dataclass

@@ -38,6 +38,8 @@ spec:
           value: basic
         - name: MCP_PORT
           value: "8181"
+        - name: NUXEO_MCP_ALLOWED_HOSTS
+          value: "mcp.{{ .Release.Namespace }}.svc.cluster.local:8181,mcp.{{ .Release.Namespace }}:8181,mcp:8181"
         readinessProbe:
           httpGet:
             path: /health

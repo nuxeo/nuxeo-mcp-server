@@ -105,6 +105,9 @@ npx @modelcontextprotocol/inspector --config mcp.json --server default
 - `NUXEO_MCP_AUTH_MODE`: `local` (default, only value): every caller acts as the one configured Nuxeo identity
 - `NUXEO_MCP_UPLOAD_DIR`: only folder `file_path` may read from; unset: any file over stdio, none over HTTP
 - `NUXEO_MCP_READ_ONLY`: `true` hides the write tools (create, update, move, delete, execute operation); default `false`
+- `NUXEO_MCP_ALLOWED_HOSTS`: HTTP-only comma-separated extra `host[:port]` values, for example `mcp.example.com,mcp.internal:8181` (bracket IPv6). Defaults allow localhost, 127.0.0.1 and [::1] on the listening port. Each entry permits matching http:// and https:// Origins; absent Origin is allowed. Other Hosts receive 421, other Origins 403. Include the port as sent by the client; no arbitrary ports. URLs, paths, wildcards and empty list entries stop HTTP startup. /health is exempt; stdio ignores this setting. Not client authentication: restrict HTTP access to trusted callers.
+
+Origins may omit :443 for HTTPS and :80 for HTTP; other ports must match exactly, and Host matching is unchanged.
 
 ### Client Configuration
 See nuxeo_mcp_config.md for stdio and HTTP examples.

@@ -202,7 +202,7 @@ def my_prompt(arg: str) -> str:
 | `prompts.py` | Defines reusable prompt templates |
 | `config.py` | `NuxeoServerConfig`, `OAuth2Config`, `MCPAuthConfig` dataclasses; `AuthMethod` and `AuthMode` enums |
 | `auth.py` | `OAuth2AuthHandler` (PKCE flow), `BasicAuthHandler`; browser-based callback server |
-| `middleware.py` | `AuthenticationManager` runs the OAuth2 sign-in at startup and hands the server an authenticated Nuxeo client; it does not wrap tools |
+| `middleware.py` | `AuthenticationManager` runs the OAuth2 sign-in at startup and hands the server an authenticated Nuxeo client; `HTTPHostOriginMiddleware` validates HTTP headers except `/health`; neither wraps tools |
 | `token_store.py` | `TokenManager` — persists and refreshes OAuth2 tokens |
 | `es_passthrough.py` | `ElasticsearchPassthrough` — forwards Query DSL to Nuxeo `/site/es`; Nuxeo applies the ACLs |
 | `query_dsl.py` | Guardrails (size/from/response caps, script rejection) and field guides for the Query DSL tools |
@@ -256,6 +256,7 @@ Set `NUXEO_AUTH_METHOD=oauth2` (or `basic`) in the environment to select the aut
 | `NUXEO_AUTH_METHOD` | `basic` or `oauth2`; any other value stops startup |
 | `NUXEO_MCP_AUTH_MODE` | `local` (default, only value): one Nuxeo identity for every caller |
 | `NUXEO_MCP_UPLOAD_DIR` | Only folder `file_path` may read from; unset: any file over stdio, none over HTTP |
+| `NUXEO_MCP_ALLOWED_HOSTS` | HTTP-only comma-separated extra `host[:port]` authorities (IPv6 bracketed), extending loopback on the listening port and matching `http(s)://` Origins; no Origin allowed; invalid entries stop HTTP startup; `/health` exempt; ignored over stdio |
 | `NUXEO_MCP_READ_ONLY` | `true` registers only the tools annotated read-only (default `false`); any other value stops startup |
 | `NUXEO_MCP_EXPERIMENTAL` | `true` exposes experimental features: `mode="semantic"` (default `false`); any other value stops startup |
 | `MCP_PORT` / `MCP_HOST` | HTTP port / host for `--http` (CLI defaults 8080 / `0.0.0.0`; the image sets 8181); a different `--port` is refused, `--host` overrides |
