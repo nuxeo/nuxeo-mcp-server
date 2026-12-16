@@ -162,6 +162,13 @@ The container serves MCP over streamable HTTP at `http://<host>:<port>/mcp`, wit
 
 - `MCP_PORT`: Server port (default: `8181`)
 - `MCP_HOST`: Server host (default: `0.0.0.0`)
+- `NUXEO_MCP_ALLOWED_HOSTS`: Comma-separated extra `host[:port]` values for HTTP access, for example `mcp.example.com,mcp.internal:8181`. Bracket IPv6 addresses. No URLs, paths or wildcards; invalid entries stop HTTP startup.
+
+HTTP requests allow `localhost`, `127.0.0.1` and `[::1]` on the listening port by default. Remote clients and reverse proxies must use a Host listed in `NUXEO_MCP_ALLOWED_HOSTS`, including the port when the client sends one. Each entry also allows its corresponding `http://` and `https://` Origin; requests without Origin are allowed. A host without a port does not allow arbitrary ports. `/health` is exempt for container and Kubernetes probes. This setting does not affect stdio or change the bind address, and is not client authentication: keep HTTP access restricted to trusted callers.
+
+Origins may omit `:443` for HTTPS and `:80` for HTTP; other ports must match exactly, and Host matching is unchanged.
+
+Remapping the published port with `-p X:8181` requires `localhost:X` in `NUXEO_MCP_ALLOWED_HOSTS` when connecting through localhost.
 
 OAuth2 is not supported in the container; see [Authentication Mode](#authentication-mode). Over HTTP, `file_path` uploads are refused unless `NUXEO_MCP_UPLOAD_DIR` is set (see [Local Files](#local-files-file_path)).
 

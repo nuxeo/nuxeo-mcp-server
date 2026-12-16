@@ -13,20 +13,71 @@
 # limitations under the License.
 
 """
-Authentication middleware for Nuxeo MCP.
+Authentication and HTTP transport middleware for Nuxeo MCP.
 
-This module provides middleware to handle authentication checks,
-token refresh, and re-authentication prompts.
+Handles authentication, token refresh, and HTTP Host/Origin validation.
 """
 
 import logging
 from datetime import datetime
 from typing import Any, Optional
 
+from starlette.datastructures import Headers
+from starlette.responses import Response
+from starlette.status import HTTP_403_FORBIDDEN, HTTP_421_MISDIRECTED_REQUEST
+from starlette.types import ASGIApp, Receive, Scope, Send
+
 from .auth import BasicAuthHandler, OAuth2AuthHandler
 from .config import AuthMethod
 
 logger = logging.getLogger(__name__)
+
+
+class HTTPHostOriginMiddleware:
+    """Restrict HTTP authorities and origins, leaving health probes public."""
+
+    def __init__(self, app: ASGIApp, port: int, allowed_hosts: list[str]) -> None:
+        """Allow loopback on the listening port plus configured authorities."""
+        self.app = app
+        self.allowed_hosts = {
+            f"{host}:{port}" for host in ("localhost", "127.0.0.1", "[::1]")
+        } | set(allowed_hosts)
+        self.allowed_origins = {
+            f"{scheme}://{host}"
+            for host in self.allowed_hosts
+            for scheme in ("http", "https")
+        }
+        for authority in self.allowed_hosts:
+            host, _, authority_port = authority.rpartition(":")
+            if authority_port == "443":
+                self.allowed_origins.add(f"https://{host}")
+            elif authority_port == "80":
+                self.allowed_origins.add(f"http://{host}")
+        if port == 80:
+            for host in ("localhost", "127.0.0.1", "[::1]"):
+                self.allowed_hosts.add(host)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Reject untrusted headers before the MCP transport handles a request."""
+        if scope["type"] == "http" and scope["path"] != "/health":
+            headers = Headers(scope=scope)
+            hosts = headers.getlist("host")
+            origins = headers.getlist("origin")
+            response = None
+            if len(hosts) != 1 or hosts[0].lower() not in self.allowed_hosts:
+                response = Response(
+                    "Invalid Host header", status_code=HTTP_421_MISDIRECTED_REQUEST
+                )
+            elif origins and (
+                len(origins) != 1 or origins[0].lower() not in self.allowed_origins
+            ):
+                response = Response(
+                    "Invalid Origin header", status_code=HTTP_403_FORBIDDEN
+                )
+            if response is not None:
+                await response(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
 
 
 class AuthMiddleware:

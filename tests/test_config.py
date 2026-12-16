@@ -137,3 +137,66 @@ def test_experimental_from_env(monkeypatch) -> None:
     monkeypatch.setenv("NUXEO_MCP_EXPERIMENTAL", "ture")
     with pytest.raises(ValueError, match="NUXEO_MCP_EXPERIMENTAL"):
         experimental_from_env()
+
+
+@pytest.mark.parametrize(
+    "value,expected",
+    [
+        (None, []),
+        ("", []),
+        ("  ", []),
+        (
+            " MCP.Example:8443, mcp,127.0.0.1:8181,[::1]:8181 ",
+            ["mcp.example:8443", "mcp", "127.0.0.1:8181", "[::1]:8181"],
+        ),
+        ("[2001:db8::1]", ["[2001:db8::1]"]),
+    ],
+)
+def test_allowed_hosts_from_env(
+    monkeypatch: pytest.MonkeyPatch, value: str | None, expected: list[str]
+) -> None:
+    """Extra hosts are trimmed and normalized without adding a wildcard port."""
+    from nuxeo_mcp.config import allowed_hosts_from_env
+
+    monkeypatch.delenv("NUXEO_MCP_ALLOWED_HOSTS", raising=False)
+    if value is not None:
+        monkeypatch.setenv("NUXEO_MCP_ALLOWED_HOSTS", value)
+    assert allowed_hosts_from_env() == expected
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "*",
+        "*.example",
+        "https://mcp.example",
+        "user@mcp.example",
+        "mcp/path",
+        "mcp?x",
+        "mcp#x",
+        "mcp:0",
+        "mcp:65536",
+        "mcp:*",
+        "mcp:",
+        "::1",
+        "[::gg]:8181",
+        "[::1",
+        "mcp,,other",
+        ",mcp",
+        "mcp,",
+        "bad name",
+        "-mcp",
+        "mcp-",
+        "mcp..example",
+        "mcp\nother",
+    ],
+)
+def test_allowed_hosts_rejects_invalid_entries(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    """Malformed authorities stop startup instead of broadening the policy."""
+    from nuxeo_mcp.config import allowed_hosts_from_env
+
+    monkeypatch.setenv("NUXEO_MCP_ALLOWED_HOSTS", value)
+    with pytest.raises(ValueError, match="NUXEO_MCP_ALLOWED_HOSTS"):
+        allowed_hosts_from_env()

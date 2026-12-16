@@ -28,6 +28,7 @@ from typing import Any, Dict, Optional, Type
 
 from fastmcp import FastMCP
 from nuxeo.client import Nuxeo
+from starlette.middleware import Middleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
@@ -38,12 +39,13 @@ from .config import (
     MCPAuthConfig,
     NuxeoServerConfig,
     OAuth2Config,
+    allowed_hosts_from_env,
     experimental_from_env,
     read_only_from_env,
     upload_dir_from_env,
 )
 from .file_access import FilePathPolicy
-from .middleware import AuthenticationManager
+from .middleware import AuthenticationManager, HTTPHostOriginMiddleware
 from .prompts import register_prompts
 from .resources import register_resources
 
@@ -321,6 +323,7 @@ def main() -> None:
         upload_dir = upload_dir_from_env()
         read_only = read_only_from_env()
         experimental = experimental_from_env()
+        allowed_hosts = allowed_hosts_from_env() if args.http else []
     except ValueError as e:
         logger.error(str(e))
         sys.exit(1)
@@ -393,6 +396,14 @@ def main() -> None:
                 transport="streamable-http",
                 host=args.host,
                 port=args.port,
+                host_origin_protection=False,
+                middleware=[
+                    Middleware(
+                        HTTPHostOriginMiddleware,
+                        port=args.port,
+                        allowed_hosts=allowed_hosts,
+                    )
+                ],
             )
         except Exception as e:
             logger.error(f"Error starting HTTP server: {e}")

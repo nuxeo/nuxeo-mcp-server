@@ -23,6 +23,7 @@ services:
       - NUXEO_USERNAME=Administrator
       - NUXEO_PASSWORD=Administrator
       - NUXEO_MCP_AUTH_MODE=local
+      - NUXEO_MCP_ALLOWED_HOSTS=localhost:8081,127.0.0.1:8081
       - MCP_PORT=8181
       - MCP_HOST=0.0.0.0
     ports:

@@ -26,6 +26,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 import requests
+from starlette.testclient import TestClient
 
 from nuxeo_mcp.server import STARTUP_CHECK_TIMEOUT, NuxeoMCPServer
 from tests.helpers import MockFastMCP
@@ -313,6 +314,7 @@ def _prepare_main(monkeypatch, env: Dict[str, str]) -> None:
         "NUXEO_MCP_AUTH_MODE",
         "NUXEO_MCP_UPLOAD_DIR",
         "NUXEO_MCP_READ_ONLY",
+        "NUXEO_MCP_ALLOWED_HOSTS",
         "MCP_PORT",
         "MCP_HOST",
         "MCP_MODE",
@@ -493,8 +495,14 @@ def test_main_reads_the_http_address_from_the_environment(
         main()
 
     server_class.return_value.mcp.run.assert_called_once_with(
-        transport="streamable-http", host=host, port=port
+        transport="streamable-http",
+        host=host,
+        port=port,
+        host_origin_protection=False,
+        middleware=mock.ANY,
     )
+    middleware = server_class.return_value.mcp.run.call_args.kwargs["middleware"][0]
+    assert middleware.kwargs == {"port": port, "allowed_hosts": []}
 
 
 @pytest.mark.unit
@@ -580,3 +588,193 @@ def test_main_rejects_a_port_conflicting_with_mcp_port(monkeypatch, capsys) -> N
 
     assert e.value.code == 2
     assert "conflicts with MCP_PORT=8181" in capsys.readouterr().err
+
+
+@pytest.fixture
+def http_client(monkeypatch: pytest.MonkeyPatch) -> Any:
+    """Exercise the HTTP app built by the CLI without opening a socket."""
+    from nuxeo_mcp.server import main
+
+    def create(env: Dict[str, str]) -> TestClient:
+        _prepare_main(
+            monkeypatch,
+            {"NUXEO_USERNAME": "user", "NUXEO_PASSWORD": "pass", **env},
+        )
+        port = env.get("MCP_PORT", "8181")
+        monkeypatch.setattr(sys, "argv", ["nuxeo-mcp", "--http", "--port", port])
+        apps = []
+
+        async def serve(server: Any) -> None:
+            apps.append(server.config.app)
+
+        with (
+            mock.patch("nuxeo_mcp.server.Nuxeo"),
+            mock.patch("uvicorn.Server.serve", serve),
+        ):
+            main()
+        return TestClient(apps[0], base_url=f"http://localhost:{port}")
+
+    return create
+
+
+@pytest.mark.parametrize(
+    "host,origin,extra,status",
+    [
+        ("foreign.example:8181", None, "", 421),
+        ("localhost:8181", "https://foreign.example", "", 403),
+        ("localhost:8181", None, "", 200),
+        ("127.0.0.1:8181", None, "", 200),
+        ("[::1]:8181", None, "", 200),
+        ("localhost:8181", "http://localhost:8181", "", 200),
+        ("127.0.0.1:8181", "https://[::1]:8181", "", 200),
+        ("localhost:9000", None, "", 421),
+        ("localhost", None, "", 421),
+        ("localhost:8181", "http://localhost:9000", "", 403),
+        ("localhost:8181", "null", "", 403),
+        ("localhost:8181", "", "", 403),
+        ("mcp.example:8443", "https://mcp.example:8443", "mcp.example:8443", 200),
+        ("mcp.example:8443", "http://mcp.example:8443", "mcp.example:8443", 200),
+        ("mcp.example:443", "https://mcp.example", "mcp.example:443", 200),
+        ("mcp.example:443", "http://mcp.example", "mcp.example:443", 403),
+        ("mcp.example:80", "http://mcp.example", "mcp.example:80", 200),
+        ("mcp.example:80", "https://mcp.example", "mcp.example:80", 403),
+        ("mcp.example:8443", "https://mcp.example", "mcp.example:8443", 403),
+        ("mcp.example:8080", "http://mcp.example", "mcp.example:8080", 403),
+        ("mcp.example", "https://mcp.example", "mcp.example:443", 421),
+        ("mcp.example", "http://mcp.example", "mcp.example:80", 421),
+        ("[::1]:443", "https://[::1]", "[::1]:443", 200),
+        ("[::1]:80", "http://[::1]", "[::1]:80", 200),
+        ("mcp.example", "https://mcp.example", "mcp.example", 200),
+        ("MCP.EXAMPLE", None, "mcp.example", 200),
+        ("mcp.example:9000", None, "mcp.example:8443", 421),
+        ("mcp.example:8443", "https://other.example", "mcp.example:8443", 403),
+        ("foreign.example:8181", "https://foreign.example", "mcp.example", 421),
+    ],
+)
+def test_http_host_and_origin(
+    http_client: Any, host: str, origin: str | None, extra: str, status: int
+) -> None:
+    """Only allowed authorities and origins may initialize an MCP session."""
+    headers = {
+        "Host": host,
+        "Accept": "application/json, text/event-stream",
+    }
+    if origin is not None:
+        headers["Origin"] = origin
+    with http_client({"NUXEO_MCP_ALLOWED_HOSTS": extra}) as client:
+        response = client.post(
+            "/mcp",
+            headers=headers,
+            json={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-11-25",
+                    "capabilities": {},
+                    "clientInfo": {"name": "test", "version": "1"},
+                },
+            },
+        )
+        assert response.status_code == status
+        if status == 200:
+            assert "serverInfo" in response.text
+        else:
+            assert "mcp-session-id" not in response.headers
+
+
+def test_http_health_allows_probe_headers(http_client: Any) -> None:
+    """Health probes work without a trusted authority or origin."""
+    with http_client({}) as client:
+        response = client.get(
+            "/health",
+            headers={"Host": "10.0.0.2:8181", "Origin": "https://other.example"},
+        )
+        assert response.status_code == 200
+        assert response.json()["status"] == "OK"
+
+
+@pytest.mark.parametrize("method", ["get", "delete", "options"])
+def test_http_checks_headers_for_every_method(http_client: Any, method: str) -> None:
+    """Header validation is not limited to session initialization."""
+    with http_client({}) as client:
+        response = getattr(client, method)(
+            "/mcp", headers={"Host": "foreign.example:8181"}
+        )
+        assert response.status_code == 421
+        response = getattr(client, method)(
+            "/mcp", headers={"Origin": "https://foreign.example"}
+        )
+        assert response.status_code == 403
+
+
+def test_http_rejects_repeated_headers(http_client: Any) -> None:
+    """An ambiguous header list is not an allowed authority or origin."""
+    with http_client({}) as client:
+        response = client.get(
+            "/mcp", headers=[("host", "localhost:8181"), ("host", "other.example")]
+        )
+        assert response.status_code == 421
+        response = client.get(
+            "/mcp",
+            headers=[
+                ("origin", "http://localhost:8181"),
+                ("origin", "https://other.example"),
+            ],
+        )
+        assert response.status_code == 403
+
+
+def test_http_rejects_empty_host(http_client: Any) -> None:
+    """An empty authority is not trusted."""
+    with http_client({}) as client:
+        response = client.get("/mcp", headers={"Host": ""})
+        assert response.status_code == 421
+
+
+def test_http_default_port(http_client: Any) -> None:
+    """Port 80 permits its implicit HTTP authority, not a different origin port."""
+    with http_client({"MCP_PORT": "80"}) as client:
+        response = client.get(
+            "/mcp", headers={"Host": "localhost", "Origin": "http://localhost"}
+        )
+        assert response.status_code == 400
+        assert response.json()["error"]["message"] == "Bad Request: Missing session ID"
+        response = client.get(
+            "/mcp", headers={"Host": "localhost", "Origin": "https://localhost"}
+        )
+        assert response.status_code == 403
+
+
+def test_main_rejects_invalid_allowed_hosts(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An invalid HTTP allowlist stops startup before connecting to Nuxeo."""
+    from nuxeo_mcp.server import main
+
+    _prepare_main(monkeypatch, {"NUXEO_MCP_ALLOWED_HOSTS": "https://mcp.example"})
+    monkeypatch.setattr(sys, "argv", ["nuxeo-mcp", "--http"])
+    with mock.patch("nuxeo_mcp.server.NuxeoMCPServer") as server_class:
+        with pytest.raises(SystemExit) as exc:
+            main()
+    assert exc.value.code == 1
+    assert "NUXEO_MCP_ALLOWED_HOSTS" in caplog.text
+    server_class.assert_not_called()
+
+
+def test_main_ignores_allowed_hosts_over_stdio(monkeypatch: pytest.MonkeyPatch) -> None:
+    """HTTP-only configuration does not change stdio startup or run arguments."""
+    from nuxeo_mcp.server import main
+
+    _prepare_main(
+        monkeypatch,
+        {
+            "NUXEO_MCP_ALLOWED_HOSTS": "not a host",
+            "NUXEO_USERNAME": "user",
+            "NUXEO_PASSWORD": "pass",
+        },
+    )
+    with mock.patch("nuxeo_mcp.server.NuxeoMCPServer") as server_class:
+        main()
+    server_class.return_value.run.assert_called_once_with()
+    server_class.return_value.mcp.run.assert_not_called()
